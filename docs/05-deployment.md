@@ -2,7 +2,7 @@
 
 ## Overview
 
-homeapp uses **GitHub Actions** for CI/CD with direct zip-and-upload deployment to AWS Lambda. Dependencies are pre-packaged in separate Lambda Layers for API and Batch functions.
+homeapp uses **GitHub Actions** for CI/CD to bundle `service/` and all locked production dependencies from `uv.lock` directly into a single deployment artifact for both AWS Lambda functions (no Lambda Layers required).
 
 ---
 
@@ -12,8 +12,6 @@ homeapp uses **GitHub Actions** for CI/CD with direct zip-and-upload deployment 
 
 | Resource | Name | Description |
 |----------|------|-------------|
-| **Lambda Layer (API)** | `homeapp-api-layer` | powertools, pydantic, pymongo |
-| **Lambda Layer (Batch)** | `homeapp-batch-layer` | + polars for Parquet export |
 | **Lambda Function** | `lambda-home-api` | API handler |
 | **Lambda Function** | `lambda-home-batch` | Batch handler |
 | **API Gateway** | `homeapp-http-api` | HTTP API (rate: 5/sec, quota: 100/day) |
@@ -45,9 +43,9 @@ homeapp uses **GitHub Actions** for CI/CD with direct zip-and-upload deployment 
 
 ---
 
-## Lambda Layers
+## Bundled Dependencies
 
-### API Layer (`homeapp-api-layer`)
+On every push to `main`, `.github/workflows/deploy.yml` exports frozen production dependencies from `uv.lock`, installs `x86_64-manylinux2014` Python `3.14` binary wheels alongside `service/` into `dist/package`, and deploys that artifact to both `lambda-home-api` and `lambda-home-batch`.
 
 | Package | Purpose |
 |---------|---------|
@@ -56,42 +54,7 @@ homeapp uses **GitHub Actions** for CI/CD with direct zip-and-upload deployment 
 | `pydantic-settings` | Settings management |
 | `pymongo` | MongoDB driver |
 
-### Batch Layer (`homeapp-batch-layer`)
-
-Includes everything in API layer plus:
-
-| Package | Purpose |
-|---------|---------|
-| `polars` | DataFrame and Parquet export |
-
-### Build Commands
-
-```bash
-# Build both layers
-./build_lambda_layer.sh
-
-# Output:
-# - lambda-layer-api.zip   (~21MB)
-# - lambda-layer-batch.zip (~80MB)
-```
-
-### Upload Layers to AWS
-
-```bash
-# API layer
-aws lambda publish-layer-version \
-  --layer-name homeapp-api-layer \
-  --zip-file fileb://lambda-layer-api.zip \
-  --compatible-runtimes python3.14
-
-# Batch layer
-aws lambda publish-layer-version \
-  --layer-name homeapp-batch-layer \
-  --zip-file fileb://lambda-layer-batch.zip \
-  --compatible-runtimes python3.14
-```
-
-> **Note:** Layers only need updating when dependencies change.
+> **Note:** Updating dependencies in `pyproject.toml` + `uv.lock` deploys automatically on push to `main`.
 
 ---
 
@@ -236,9 +199,7 @@ uv run ruff check service/
 - [ ] Create S3 bucket for archives
 - [ ] Create IAM role for Lambda execution
 - [ ] Create OIDC provider and GitHub Actions IAM role
-- [ ] Build and upload Lambda Layers (API and Batch)
 - [ ] Create Lambda functions
-- [ ] Attach appropriate layers to each function
 - [ ] Create HTTP API Gateway
 - [ ] Create EventBridge rule for batch job
 - [ ] Configure GitHub secret (`AWS_ROLE_ARN`)
@@ -252,11 +213,10 @@ uv run ruff check service/
 
 ### Dependency Updates
 
-- [ ] Update `pyproject.toml`
-- [ ] Run `uv lock`
-- [ ] Rebuild Lambda Layers: `./build_lambda_layer.sh`
-- [ ] Upload new Layer versions to AWS
-- [ ] Update Lambda functions to use new Layer versions
+- [ ] Update `pyproject.toml` (if changing version constraints)
+- [ ] Run `uv lock --upgrade && uv sync --all-extras`
+- [ ] Run `uv run pytest tests/unit/ -v`
+- [ ] Push to `main` (GitHub Actions bundles and deploys automatically)
 
 ---
 
@@ -271,7 +231,7 @@ uv run ruff check service/
 
 | Issue | Cause | Solution |
 |-------|-------|----------|
-| Import error | Missing dependency in Layer | Rebuild and redeploy Layer |
+| Import error | Missing or incompatible dependency | Check `pyproject.toml` / `uv.lock` and re-run deploy workflow |
 | Timeout | Long-running operation | Increase Lambda timeout |
 | MongoDB connection error | Network/credentials | Check VPC config, verify URI |
 | Permission denied (S3) | IAM role missing permissions | Update IAM policy |

@@ -9,9 +9,6 @@ from pymongo import DESCENDING, IndexModel
 from service.shared.models.enums import Category, Currency, TransactionType
 from service.shared.models.types import PositiveAmount
 
-# TTL: 2 years in seconds (365 * 2 * 24 * 60 * 60)
-TTL_TWO_YEARS = 63072000
-
 
 class GetExpenseParams(BaseModel):
     """Query parameters for GET /expense endpoint."""
@@ -93,7 +90,7 @@ class Expense(ExpenseInput):
     model_config = {'populate_by_name': True}
 
     indexes: ClassVar[list[IndexModel]] = [
-        IndexModel([('created_at', DESCENDING)], expireAfterSeconds=TTL_TWO_YEARS, name='created_at_ttl'),
+        IndexModel([('created_at', DESCENDING)], name='created_at_idx'),
     ]
 
 

@@ -41,27 +41,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: 'latest'
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Package API function code
+      - name: Build deployment bundle
         run: |
-          mkdir -p dist/api
-          cp -r service/ dist/api/
-
-      - name: Package Batch function code
-        run: |
-          mkdir -p dist/batch
-          cp -r service/ dist/batch/
+          uv export --frozen --format requirements-txt --no-hashes --no-dev --no-emit-project > requirements-lambda.txt
+          rm -rf dist/
+          mkdir -p dist/package
+          uv pip install \
+            --python-platform x86_64-manylinux2014 \
+            --only-binary=:all: \
+            --python-version ${{ env.PYTHON_VERSION }} \
+            --target dist/package \
+            -r requirements-lambda.txt
+          find dist/package -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+          find dist/package -type d -name "tests" -exec rm -rf {} + 2>/dev/null || true
+          find dist/package -type d -name "test" -exec rm -rf {} + 2>/dev/null || true
+          find dist/package -type f -name "*.pyc" -delete 2>/dev/null || true
+          find dist/package -type f -name "*.pyo" -delete 2>/dev/null || true
+          find dist/package -type d -name "*.dist-info" -exec sh -c 'rm -f "$1"/RECORD "$1"/INSTALLER "$1"/REQUESTED' _ {} \; 2>/dev/null || true
+          cp -r service/ dist/package/
+          rm -f requirements-lambda.txt
 
       - name: Deploy API function
         uses: aws-actions/aws-lambda-deploy@v1
         with:
           function-name: lambda-home-api
-          code-artifacts-dir: ./dist/api
+          code-artifacts-dir: ./dist/package
           runtime: python3.14
           handler: service.api.handler.handler
 
@@ -69,6 +84,6 @@ jobs:
         uses: aws-actions/aws-lambda-deploy@v1
         with:
           function-name: lambda-home-batch
-          code-artifacts-dir: ./dist/batch
+          code-artifacts-dir: ./dist/package
           runtime: python3.14
           handler: service.batch.handler.handler

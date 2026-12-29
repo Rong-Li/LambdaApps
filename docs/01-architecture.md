@@ -51,8 +51,7 @@ Both Lambda functions share:
 | **Lambda** | Compute for API and batch processing |
 | **API Gateway (HTTP API)** | REST API (rate: 5/sec, quota: 100/day) |
 | **EventBridge Scheduler** | Monthly batch trigger |
-| **S3** | Parquet storage for transaction archival (via Polars) |
-| **Lambda Layers** | Separate layers for API and Batch functions |
+| **S3** | Planned archival storage (not currently used) |
 
 ---
 
@@ -78,18 +77,15 @@ LambdaApps/
 │   ├── batch/                  # Batch Lambda
 │   │   └── handler.py          # Entry point
 │   │
-│   ├── shared/                 # Shared code
-│   │   ├── config.py           # Configuration (MongoSettings, S3Settings)
-│   │   ├── database.py         # MongoDB connection
-│   │   └── models/             # Pydantic models
-│   │
-│   └── utils/                  # Utilities
+│   └── shared/                 # Shared code
+│       ├── config.py           # Configuration (MongoSettings, S3Settings)
+│       ├── database.py         # MongoDB connection
+│       └── models/             # Pydantic models
 │
 ├── tests/                      # pytest tests
 ├── Docs/                       # Documentation
 ├── .github/workflows/          # CI/CD
-├── pyproject.toml              # Dependencies (uv)
-└── build_lambda_layer.sh       # Layer build script
+└── pyproject.toml              # Dependencies (uv)
 ```
 
 ---

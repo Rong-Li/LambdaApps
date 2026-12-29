@@ -21,10 +21,8 @@ A serverless backend designed for high extensibility, allowing for the logging o
 | **API Gateway** | AWS HTTP API |
 | **Data Validation** | Pydantic v2 |
 | **Database** | MongoDB Atlas (PyMongo - Synchronous) |
-| **Storage** | S3 (Parquet archives via Polars) |
 | **Scheduler** | EventBridge Scheduler |
-| **Lambda Layers** | API layer (powertools, pydantic, pymongo), Batch layer (+ polars) |
-| **CI/CD** | GitHub Actions (zip-and-upload deployment) |
+| **CI/CD** | GitHub Actions (bundled zip-and-upload deployment) |
 | **Testing** | pytest |
 
 ---
