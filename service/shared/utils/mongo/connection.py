@@ -40,12 +40,31 @@ def get_database() -> Database:
 def ensure_indexes(collection: Collection, indexes: list) -> None:
     """Ensure indexes exist for a collection by checking MongoDB.
 
+    Skips indexes whose name or key pattern already exists so a differently
+    named index on the same keys does not break inserts.
+
     Args:
         collection: PyMongo collection instance
         indexes: List of IndexModel definitions to ensure
     """
-    existing_indexes = {idx['name'] for idx in collection.list_indexes()}
-    missing_indexes = [idx for idx in indexes if idx.document['name'] not in existing_indexes]
+    existing = list(collection.list_indexes())
+    existing_names = {idx['name'] for idx in existing}
+    existing_by_key = {tuple(idx['key'].items()): idx for idx in existing if 'key' in idx}
+
+    missing_indexes = []
+    for idx in indexes:
+        doc = idx.document
+        name = doc['name']
+        key = tuple(doc['key'].items())
+        if name in existing_names:
+            continue
+        if key in existing_by_key:
+            logger.warning(
+                f'Index for key pattern already exists on {collection.name} under a different name; skipping {name}',
+                extra={'existing_index': existing_by_key[key]['name'], 'requested_index': name},
+            )
+            continue
+        missing_indexes.append(idx)
 
     if missing_indexes:
         collection.create_indexes(missing_indexes)

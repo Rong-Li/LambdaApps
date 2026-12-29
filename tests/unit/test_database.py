@@ -3,7 +3,10 @@
 from datetime import datetime
 from unittest.mock import MagicMock, patch
 
+from pymongo import DESCENDING, IndexModel
+
 from service.shared.models.enums import CollectionName, TransactionType
+from service.shared.utils.mongo.connection import ensure_indexes
 
 
 class TestMongoGetExpenses:
@@ -116,3 +119,46 @@ class TestMongoGetExpenses:
                 'transaction_type': 'Credit',
             },
         )
+
+
+class TestEnsureIndexes:
+    """Tests for ensure_indexes."""
+
+    def test_creates_missing_index(self):
+        """Test missing index is created when neither name nor key exists."""
+        mock_collection = MagicMock()
+        mock_collection.name = 'expense'
+        mock_collection.list_indexes.return_value = [{'name': '_id_', 'key': {'_id': 1}}]
+        idx = IndexModel([('created_at', DESCENDING)], name='created_at_idx')
+
+        ensure_indexes(mock_collection, [idx])
+
+        mock_collection.create_indexes.assert_called_once_with([idx])
+
+    def test_skips_existing_index_by_name(self):
+        """Test index is skipped when name already exists."""
+        mock_collection = MagicMock()
+        mock_collection.name = 'expense'
+        mock_collection.list_indexes.return_value = [
+            {'name': '_id_', 'key': {'_id': 1}},
+            {'name': 'created_at_idx', 'key': {'created_at': -1}},
+        ]
+        idx = IndexModel([('created_at', DESCENDING)], name='created_at_idx')
+
+        ensure_indexes(mock_collection, [idx])
+
+        mock_collection.create_indexes.assert_not_called()
+
+    def test_skips_existing_index_by_key_with_different_name(self):
+        """Test index is skipped when same key pattern exists under another name."""
+        mock_collection = MagicMock()
+        mock_collection.name = 'expense'
+        mock_collection.list_indexes.return_value = [
+            {'name': '_id_', 'key': {'_id': 1}},
+            {'name': 'created_at_ttl', 'key': {'created_at': -1}, 'expireAfterSeconds': 63072000},
+        ]
+        idx = IndexModel([('created_at', DESCENDING)], name='created_at_idx')
+
+        ensure_indexes(mock_collection, [idx])
+
+        mock_collection.create_indexes.assert_not_called()
