@@ -12,17 +12,15 @@ A serverless backend built on AWS Lambda for logging expenses and investments, w
 - **API Framework**: AWS Lambda Powertools
 - **Data Validation**: Pydantic v2
 - **Database**: MongoDB Atlas (PyMongo)
-- **Storage**: S3 (Parquet archives via Polars)
-- **CI/CD**: GitHub Actions (OIDC)
+- **CI/CD**: GitHub Actions (OIDC, bundled zip deployment)
 
 ## Project Structure
 
 ```
 ├── service/
 │   ├── api/          # API Lambda (POST /expense, GET /report/expense)
-│   ├── batch/        # Batch Lambda (monthly aggregation + S3 export)
-│   ├── shared/       # Shared models, config, database
-│   └── utils/        # Utility functions
+│   ├── batch/        # Batch Lambda (monthly aggregation)
+│   └── shared/       # Shared models, config, database
 ├── tests/            # pytest test suite
 ├── docs/             # Documentation
 └── pyproject.toml    # Dependencies (uv)
@@ -30,10 +28,10 @@ A serverless backend built on AWS Lambda for logging expenses and investments, w
 
 ## Lambda Functions
 
-| Function | Layer | Purpose |
-|----------|-------|---------|
-| `lambda-home-api` | `homeapp-api-layer` | REST API for expenses and reports |
-| `lambda-home-batch` | `homeapp-batch-layer` | Monthly aggregation (1st of month, Toronto ET) |
+| Function | Purpose |
+|----------|---------|
+| `lambda-home-api` | REST API for expenses and reports |
+| `lambda-home-batch` | Monthly aggregation (1st of month, Toronto ET) |
 
 ## API Endpoints
 
